@@ -1,8 +1,14 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 
 <head>
     <meta charset="UTF-8">
+    <script>
+        (function () {
+            var saved = localStorage.getItem('portfolio-theme');
+            document.documentElement.setAttribute('data-theme', saved === 'light' ? 'light' : 'dark');
+        })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description"
         content="Portfolio of Karan Prajapati — Full-Stack Engineer, Java (DSA), and Machine Learning / GenAI Developer. B.Tech AI & ML student at Sri Aurobindo Institute of Technology, Indore.">
@@ -23,6 +29,7 @@
 </head>
 
 <body>
+    <canvas id="bg-float-canvas" aria-hidden="true"></canvas>
 
     <!-- Header Navigation -->
     <header class="navbar" id="navbar">
@@ -32,10 +39,6 @@
             </span>
             <span>Karan <span class="logo-accent">Prajapati</span></span>
         </a>
-
-        <div class="menu-toggle" id="mobile-menu" aria-label="Toggle navigation">
-            <i class="fas fa-bars"></i>
-        </div>
 
         <nav class="nav-container">
             <ul class="nav-links" id="nav-links">
@@ -48,6 +51,15 @@
             </ul>
             <a href="#contact" class="btn btn-primary btn-sm nav-cta-btn">Let's Connect</a>
         </nav>
+
+        <div class="nav-controls">
+            <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch to light mode" title="Toggle theme">
+                <i class="fas fa-sun"></i>
+            </button>
+            <div class="menu-toggle" id="mobile-menu" aria-label="Toggle navigation">
+                <i class="fas fa-bars"></i>
+            </div>
+        </div>
     </header>
 
     <main class="main-content">
