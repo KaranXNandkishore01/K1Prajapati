@@ -567,37 +567,21 @@ document.addEventListener('DOMContentLoaded', () => {
             lastScrollY = currentY;
         }, { passive: true });
 
-        const SHAPE_TYPES = ['hex', 'diamond', 'triangle', 'cross', 'ring'];
-        const PARTICLE_COUNT = 38;
-        const particles = Array.from({ length: PARTICLE_COUNT }, (_, i) => {
-            const depth = 0.4 + (i % 7) * 0.11;
+        const STRIP_COUNT = 26;
+        const strips = Array.from({ length: STRIP_COUNT }, (_, i) => {
+            const depth = 0.45 + (i % 6) * 0.13;
             return {
                 x: Math.random() * width,
                 y: Math.random() * height,
-                size: (6 + (i % 5) * 4.5) * depth,
-                shape: SHAPE_TYPES[i % SHAPE_TYPES.length],
-                filled: i % 4 === 0,
+                length: (110 + (i % 5) * 42) * depth,
+                thickness: (3 + (i % 4) * 2.2) * depth,
+                angle: -0.58 + ((i % 3) - 1) * 0.06, // Sleek diagonal ribbon strips
                 depth,
-                vx: (Math.random() - 0.5) * 0.35,
-                vy: (Math.random() - 0.5) * 0.35,
-                angle: Math.random() * Math.PI * 2,
-                rotSpeed: (Math.random() - 0.5) * 0.012,
+                speed: (0.28 + (i % 4) * 0.12) * depth,
                 phase: Math.random() * Math.PI * 2,
-                speed: 0.008 + Math.random() * 0.014
+                waveSpeed: 0.01 + Math.random() * 0.012
             };
         });
-
-        const drawPolygon = (x, y, radius, sides, angle) => {
-            ctx.beginPath();
-            for (let s = 0; s < sides; s++) {
-                const a = angle + (s * Math.PI * 2) / sides;
-                const px = x + Math.cos(a) * radius;
-                const py = y + Math.sin(a) * radius;
-                if (s === 0) ctx.moveTo(px, py);
-                else ctx.lineTo(px, py);
-            }
-            ctx.closePath();
-        };
 
         const renderFloatBg = () => {
             ctx.clearRect(0, 0, width, height);
@@ -606,7 +590,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
             const maxScroll = Math.max(1, document.documentElement.scrollHeight - height);
             const scrollProgress = Math.min(1, Math.max(0, scrollTop / maxScroll));
-            const zoomScale = 1 + scrollProgress * 0.24;
+            const zoomScale = 1 + scrollProgress * 0.25;
 
             if (pointer.active) {
                 pointer.x += (pointer.tx - pointer.x) * 0.08;
@@ -614,95 +598,75 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             scrollVelocity *= 0.9;
 
-            const centerParallaxX = pointer.active ? ((pointer.x / Math.max(1, width)) - 0.5) * 36 : 0;
-            const centerParallaxY = pointer.active ? ((pointer.y / Math.max(1, height)) - 0.5) * 36 : 0;
+            const centerParallaxX = pointer.active ? ((pointer.x / Math.max(1, width)) - 0.5) * 44 : 0;
+            const centerParallaxY = pointer.active ? ((pointer.y / Math.max(1, height)) - 0.5) * 44 : 0;
 
-            for (let i = 0; i < particles.length; i++) {
-                const p = particles[i];
-                p.phase += p.speed;
-                p.angle += p.rotSpeed + scrollVelocity * 0.0015 * p.depth;
+            for (let i = 0; i < strips.length; i++) {
+                const s = strips[i];
+                s.phase += s.waveSpeed;
 
-                p.x += p.vx + Math.sin(p.phase) * 0.25;
-                p.y += p.vy + Math.cos(p.phase * 0.85) * 0.25 - scrollVelocity * 0.18 * p.depth;
+                // Continuous diagonal float + scroll velocity impulse
+                const dirX = Math.cos(s.angle);
+                const dirY = Math.sin(s.angle);
+                s.x += dirX * s.speed + Math.sin(s.phase) * 0.25;
+                s.y += dirY * s.speed + Math.cos(s.phase * 0.9) * 0.25 - scrollVelocity * 0.24 * s.depth;
 
-                if (p.x < -60) p.x = width + 60;
-                if (p.x > width + 60) p.x = -60;
-                if (p.y < -60) p.y = height + 60;
-                if (p.y > height + 60) p.y = -60;
+                const margin = 260;
+                if (s.x < -margin) s.x = width + margin;
+                if (s.x > width + margin) s.x = -margin;
+                if (s.y < -margin) s.y = height + margin;
+                if (s.y > height + margin) s.y = -margin;
 
-                let drawX = width / 2 + (p.x - width / 2) * zoomScale - centerParallaxX * p.depth;
-                let drawY = height / 2 + (p.y - height / 2) * zoomScale - centerParallaxY * p.depth;
+                let drawX = width / 2 + (s.x - width / 2) * zoomScale - centerParallaxX * s.depth;
+                let drawY = height / 2 + (s.y - height / 2) * zoomScale - centerParallaxY * s.depth;
+                let dynamicAngle = s.angle + scrollVelocity * 0.002 * s.depth;
+                let proximityBoost = 0;
 
                 if (pointer.active) {
                     const dx = drawX - pointer.x;
                     const dy = drawY - pointer.y;
                     const dist = Math.hypot(dx, dy);
-                    const radius = 170;
+                    const radius = 220;
                     if (dist > 0 && dist < radius) {
-                        const force = (1 - dist / radius) * 28 * p.depth;
+                        const t = 1 - dist / radius;
+                        proximityBoost = t;
+                        const force = t * 34 * s.depth;
                         drawX += (dx / dist) * force;
                         drawY += (dy / dist) * force;
+                        dynamicAngle += t * 0.14 * (dx > 0 ? 1 : -1);
                     }
                 }
 
-                const drawSize = p.size * zoomScale;
-                const alpha = (isLight ? 0.18 : 0.28) * p.depth;
-                const strokeColor = isLight
-                    ? `rgba(30, 58, 138, ${alpha.toFixed(2)})`
-                    : `rgba(147, 197, 253, ${alpha.toFixed(2)})`;
-                const fillColor = isLight
-                    ? `rgba(37, 99, 235, ${(alpha * 0.45).toFixed(2)})`
-                    : `rgba(59, 130, 246, ${(alpha * 0.45).toFixed(2)})`;
+                const len = s.length * zoomScale * (1 + proximityBoost * 0.18);
+                const thick = s.thickness * zoomScale * (1 + proximityBoost * 0.25);
+                const half = len / 2;
 
-                ctx.strokeStyle = strokeColor;
-                ctx.fillStyle = fillColor;
-                ctx.lineWidth = 1.25;
+                ctx.save();
+                ctx.translate(drawX, drawY);
+                ctx.rotate(dynamicAngle);
 
-                if (p.shape === 'hex') {
-                    drawPolygon(drawX, drawY, drawSize, 6, p.angle);
-                    p.filled ? ctx.fill() : ctx.stroke();
-                } else if (p.shape === 'diamond') {
-                    drawPolygon(drawX, drawY, drawSize, 4, p.angle + Math.PI / 4);
-                    p.filled ? ctx.fill() : ctx.stroke();
-                } else if (p.shape === 'triangle') {
-                    drawPolygon(drawX, drawY, drawSize, 3, p.angle);
-                    p.filled ? ctx.fill() : ctx.stroke();
-                } else if (p.shape === 'cross') {
-                    const arm = drawSize * 0.72;
-                    ctx.save();
-                    ctx.translate(drawX, drawY);
-                    ctx.rotate(p.angle);
-                    ctx.beginPath();
-                    ctx.moveTo(-arm, 0);
-                    ctx.lineTo(arm, 0);
-                    ctx.moveTo(0, -arm);
-                    ctx.lineTo(0, arm);
-                    ctx.stroke();
-                    ctx.restore();
+                const grad = ctx.createLinearGradient(-half, 0, half, 0);
+                if (isLight) {
+                    const alpha = Math.min(0.42, (0.16 + proximityBoost * 0.22) * s.depth);
+                    grad.addColorStop(0, 'rgba(30, 58, 138, 0)');
+                    grad.addColorStop(0.5, `rgba(37, 99, 235, ${alpha.toFixed(2)})`);
+                    grad.addColorStop(1, 'rgba(30, 58, 138, 0)');
                 } else {
-                    ctx.beginPath();
-                    ctx.arc(drawX, drawY, drawSize * 0.85, 0, Math.PI * 2);
-                    ctx.stroke();
+                    const alpha = Math.min(0.65, (0.26 + proximityBoost * 0.34) * s.depth);
+                    grad.addColorStop(0, 'rgba(59, 130, 246, 0)');
+                    grad.addColorStop(0.5, `rgba(96, 165, 250, ${alpha.toFixed(2)})`);
+                    grad.addColorStop(1, 'rgba(59, 130, 246, 0)');
                 }
-            }
 
-            if (pointer.active) {
-                ctx.lineWidth = 0.8;
-                for (let i = 0; i < particles.length; i++) {
-                    const a = particles[i];
-                    const ax = width / 2 + (a.x - width / 2) * zoomScale - centerParallaxX * a.depth;
-                    const ay = height / 2 + (a.y - height / 2) * zoomScale - centerParallaxY * a.depth;
-                    const dMouse = Math.hypot(ax - pointer.x, ay - pointer.y);
-                    if (dMouse < 180) {
-                        ctx.strokeStyle = isLight
-                            ? `rgba(30, 58, 138, ${(0.16 * (1 - dMouse / 180)).toFixed(2)})`
-                            : `rgba(147, 197, 253, ${(0.24 * (1 - dMouse / 180)).toFixed(2)})`;
-                        ctx.beginPath();
-                        ctx.moveTo(ax, ay);
-                        ctx.lineTo(pointer.x, pointer.y);
-                        ctx.stroke();
-                    }
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                if (ctx.roundRect) {
+                    ctx.roundRect(-half, -thick / 2, len, thick, thick / 2);
+                } else {
+                    ctx.rect(-half, -thick / 2, len, thick);
                 }
+                ctx.fill();
+                ctx.restore();
             }
 
             requestAnimationFrame(renderFloatBg);
