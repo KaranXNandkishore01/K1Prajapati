@@ -457,7 +457,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const heroOffset = Math.min(scrollTop, vh * 1.2);
             if (heroContent) {
-                heroContent.style.transform = `translate3d(0, ${(heroOffset * 0.12).toFixed(1)}px, 0)`;
+                heroContent.style.transform = `translate3d(0, ${(-heroOffset * 0.05).toFixed(1)}px, 0)`;
             }
             if (heroVisual) {
                 heroVisual.style.transform = `translate3d(0, ${(-heroOffset * 0.08).toFixed(1)}px, 0)`;
@@ -511,11 +511,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 const rect = card.getBoundingClientRect();
                 const x = (e.clientX - rect.left) / rect.width;
                 const y = (e.clientY - rect.top) / rect.height;
-                const rotateX = (0.5 - y) * 9;
-                const rotateY = (x - 0.5) * 11;
+                const rotateX = (0.5 - y) * 10;
+                const rotateY = (x - 0.5) * 12;
+                // Antimagnetic push away from cursor
+                const pushX = (0.5 - x) * 10;
+                const pushY = (0.5 - y) * 10;
                 card.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
                 card.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
-                card.style.transform = `perspective(1000px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) translateY(-5px) translateZ(10px)`;
+                card.style.transform = `perspective(1000px) translate3d(${pushX.toFixed(1)}px, ${(pushY - 4).toFixed(1)}px, 10px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg)`;
             });
             card.addEventListener('mouseleave', () => {
                 card.style.transform = '';
@@ -567,106 +570,157 @@ document.addEventListener('DOMContentLoaded', () => {
             lastScrollY = currentY;
         }, { passive: true });
 
-        const STRIP_COUNT = 26;
-        const strips = Array.from({ length: STRIP_COUNT }, (_, i) => {
-            const depth = 0.45 + (i % 6) * 0.13;
+        const NEURON_COUNT = 54;
+        const LINK_DIST = 165;
+        const REPEL_RADIUS = 220;
+
+        const neurons = Array.from({ length: NEURON_COUNT }, (_, i) => {
+            const depth = 0.45 + (i % 6) * 0.12;
+            const x = Math.random() * width;
+            const y = Math.random() * height;
             return {
-                x: Math.random() * width,
-                y: Math.random() * height,
-                length: (110 + (i % 5) * 42) * depth,
-                thickness: (3 + (i % 4) * 2.2) * depth,
-                angle: -0.58 + ((i % 3) - 1) * 0.06, // Sleek diagonal ribbon strips
+                x,
+                y,
+                ox: 0, // antimagnetic offset x
+                oy: 0, // antimagnetic offset y
+                r: (2.4 + (i % 4) * 1.1) * depth,
                 depth,
-                speed: (0.28 + (i % 4) * 0.12) * depth,
-                phase: Math.random() * Math.PI * 2,
-                waveSpeed: 0.01 + Math.random() * 0.012
+                vx: (Math.random() - 0.5) * 0.42,
+                vy: (Math.random() - 0.5) * 0.42,
+                pulse: Math.random() * Math.PI * 2,
+                pulseSpeed: 0.025 + Math.random() * 0.025
             };
         });
 
+        let signalTick = 0;
+
         const renderFloatBg = () => {
             ctx.clearRect(0, 0, width, height);
+            signalTick += 0.015;
 
             const isLight = document.documentElement.getAttribute('data-theme') === 'light';
             const scrollTop = window.pageYOffset || document.documentElement.scrollTop || 0;
             const maxScroll = Math.max(1, document.documentElement.scrollHeight - height);
             const scrollProgress = Math.min(1, Math.max(0, scrollTop / maxScroll));
-            const zoomScale = 1 + scrollProgress * 0.25;
+            const zoomScale = 1 + scrollProgress * 0.22;
 
             if (pointer.active) {
-                pointer.x += (pointer.tx - pointer.x) * 0.08;
-                pointer.y += (pointer.ty - pointer.y) * 0.08;
+                pointer.x += (pointer.tx - pointer.x) * 0.12;
+                pointer.y += (pointer.ty - pointer.y) * 0.12;
             }
             scrollVelocity *= 0.9;
 
-            const centerParallaxX = pointer.active ? ((pointer.x / Math.max(1, width)) - 0.5) * 44 : 0;
-            const centerParallaxY = pointer.active ? ((pointer.y / Math.max(1, height)) - 0.5) * 44 : 0;
+            const centerParallaxX = pointer.active ? ((pointer.x / Math.max(1, width)) - 0.5) * 30 : 0;
+            const centerParallaxY = pointer.active ? ((pointer.y / Math.max(1, height)) - 0.5) * 30 : 0;
 
-            for (let i = 0; i < strips.length; i++) {
-                const s = strips[i];
-                s.phase += s.waveSpeed;
+            // Update neuron positions + antimagnetic cursor repulsion
+            const screenPositions = new Array(neurons.length);
+            for (let i = 0; i < neurons.length; i++) {
+                const n = neurons[i];
+                n.pulse += n.pulseSpeed;
 
-                // Continuous diagonal float + scroll velocity impulse
-                const dirX = Math.cos(s.angle);
-                const dirY = Math.sin(s.angle);
-                s.x += dirX * s.speed + Math.sin(s.phase) * 0.25;
-                s.y += dirY * s.speed + Math.cos(s.phase * 0.9) * 0.25 - scrollVelocity * 0.24 * s.depth;
+                n.x += n.vx;
+                n.y += n.vy - scrollVelocity * 0.22 * n.depth;
 
-                const margin = 260;
-                if (s.x < -margin) s.x = width + margin;
-                if (s.x > width + margin) s.x = -margin;
-                if (s.y < -margin) s.y = height + margin;
-                if (s.y > height + margin) s.y = -margin;
+                const margin = 40;
+                if (n.x < -margin) n.x = width + margin;
+                if (n.x > width + margin) n.x = -margin;
+                if (n.y < -margin) n.y = height + margin;
+                if (n.y > height + margin) n.y = -margin;
 
-                let drawX = width / 2 + (s.x - width / 2) * zoomScale - centerParallaxX * s.depth;
-                let drawY = height / 2 + (s.y - height / 2) * zoomScale - centerParallaxY * s.depth;
-                let dynamicAngle = s.angle + scrollVelocity * 0.002 * s.depth;
-                let proximityBoost = 0;
+                let baseX = width / 2 + (n.x - width / 2) * zoomScale - centerParallaxX * n.depth;
+                let baseY = height / 2 + (n.y - height / 2) * zoomScale - centerParallaxY * n.depth;
+
+                let targetOx = 0;
+                let targetOy = 0;
+                let repelStrength = 0;
 
                 if (pointer.active) {
-                    const dx = drawX - pointer.x;
-                    const dy = drawY - pointer.y;
+                    const dx = (baseX + n.ox) - pointer.x;
+                    const dy = (baseY + n.oy) - pointer.y;
                     const dist = Math.hypot(dx, dy);
-                    const radius = 220;
-                    if (dist > 0 && dist < radius) {
-                        const t = 1 - dist / radius;
-                        proximityBoost = t;
-                        const force = t * 34 * s.depth;
-                        drawX += (dx / dist) * force;
-                        drawY += (dy / dist) * force;
-                        dynamicAngle += t * 0.14 * (dx > 0 ? 1 : -1);
+                    if (dist > 0.001 && dist < REPEL_RADIUS) {
+                        const t = 1 - dist / REPEL_RADIUS;
+                        repelStrength = t;
+                        const push = t * t * 115 * n.depth;
+                        targetOx = (dx / dist) * push;
+                        targetOy = (dy / dist) * push;
                     }
                 }
 
-                const len = s.length * zoomScale * (1 + proximityBoost * 0.18);
-                const thick = s.thickness * zoomScale * (1 + proximityBoost * 0.25);
-                const half = len / 2;
+                // Spring-back antimagnetic physics
+                n.ox += (targetOx - n.ox) * 0.14;
+                n.oy += (targetOy - n.oy) * 0.14;
 
-                ctx.save();
-                ctx.translate(drawX, drawY);
-                ctx.rotate(dynamicAngle);
+                screenPositions[i] = {
+                    x: baseX + n.ox,
+                    y: baseY + n.oy,
+                    repel: repelStrength
+                };
+            }
 
-                const grad = ctx.createLinearGradient(-half, 0, half, 0);
-                if (isLight) {
-                    const alpha = Math.min(0.42, (0.16 + proximityBoost * 0.22) * s.depth);
-                    grad.addColorStop(0, 'rgba(30, 58, 138, 0)');
-                    grad.addColorStop(0.5, `rgba(37, 99, 235, ${alpha.toFixed(2)})`);
-                    grad.addColorStop(1, 'rgba(30, 58, 138, 0)');
-                } else {
-                    const alpha = Math.min(0.65, (0.26 + proximityBoost * 0.34) * s.depth);
-                    grad.addColorStop(0, 'rgba(59, 130, 246, 0)');
-                    grad.addColorStop(0.5, `rgba(96, 165, 250, ${alpha.toFixed(2)})`);
-                    grad.addColorStop(1, 'rgba(59, 130, 246, 0)');
+            // Draw synaptic connections + traveling neural signal pulses
+            ctx.lineWidth = 1;
+            for (let i = 0; i < neurons.length; i++) {
+                const a = screenPositions[i];
+                for (let j = i + 1; j < neurons.length; j++) {
+                    const b = screenPositions[j];
+                    const dx = b.x - a.x;
+                    const dy = b.y - a.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist < LINK_DIST) {
+                        const strength = 1 - dist / LINK_DIST;
+                        const boost = Math.max(a.repel, b.repel) * 0.22;
+                        const alpha = Math.min(0.65, (isLight ? 0.22 : 0.34) * strength + boost);
+
+                        ctx.strokeStyle = isLight
+                            ? `rgba(30, 58, 138, ${alpha.toFixed(2)})`
+                            : `rgba(96, 165, 250, ${alpha.toFixed(2)})`;
+                        ctx.beginPath();
+                        ctx.moveTo(a.x, a.y);
+                        ctx.lineTo(b.x, b.y);
+                        ctx.stroke();
+
+                        // Traveling action-potential pulse on strong synapses
+                        if ((i + j) % 3 === 0 && strength > 0.35) {
+                            const t = (signalTick * (0.7 + ((i + j) % 4) * 0.2) + (i * 0.17)) % 1;
+                            const px = a.x + dx * t;
+                            const py = a.y + dy * t;
+                            ctx.fillStyle = isLight
+                                ? `rgba(37, 99, 235, ${(0.55 * strength).toFixed(2)})`
+                                : `rgba(191, 219, 254, ${(0.8 * strength).toFixed(2)})`;
+                            ctx.beginPath();
+                            ctx.arc(px, py, 1.5, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
                 }
+            }
 
-                ctx.fillStyle = grad;
+            // Draw neuron somas (core + outer synaptic halo)
+            for (let i = 0; i < neurons.length; i++) {
+                const n = neurons[i];
+                const pos = screenPositions[i];
+                const pulseScale = 1 + Math.sin(n.pulse) * 0.22;
+                const r = n.r * zoomScale * pulseScale;
+                const alpha = Math.min(0.95, (isLight ? 0.42 : 0.65) * n.depth + pos.repel * 0.3);
+
+                // Outer synaptic ring
+                ctx.strokeStyle = isLight
+                    ? `rgba(37, 99, 235, ${(alpha * 0.45).toFixed(2)})`
+                    : `rgba(96, 165, 250, ${(alpha * 0.55).toFixed(2)})`;
+                ctx.lineWidth = 1;
                 ctx.beginPath();
-                if (ctx.roundRect) {
-                    ctx.roundRect(-half, -thick / 2, len, thick, thick / 2);
-                } else {
-                    ctx.rect(-half, -thick / 2, len, thick);
-                }
+                ctx.arc(pos.x, pos.y, r * 2.1, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Soma core
+                ctx.fillStyle = isLight
+                    ? `rgba(15, 23, 42, ${alpha.toFixed(2)})`
+                    : `rgba(147, 197, 253, ${alpha.toFixed(2)})`;
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.restore();
             }
 
             requestAnimationFrame(renderFloatBg);

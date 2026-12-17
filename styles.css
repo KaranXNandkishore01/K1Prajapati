@@ -849,6 +849,8 @@ a.metric-item.metric-link:hover .metric-label {
 
 /* Scroll indicator */
 .scroll-indicator {
+    position: relative;
+    z-index: 2;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -858,7 +860,7 @@ a.metric-item.metric-link:hover .metric-label {
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    margin-top: 2rem;
+    margin-top: 3.5rem;
     text-align: center;
 }
 
