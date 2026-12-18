@@ -428,6 +428,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /* =========================================================================
+       4b. EVENT FILTERING (ALL / ORGANISED / ATTENDED)
+       ========================================================================= */
+    const eventFilterBtns = document.querySelectorAll('.event-filter-btn');
+    const eventCards = document.querySelectorAll('.event-card');
+    if (eventFilterBtns.length && eventCards.length) {
+        eventFilterBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                eventFilterBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                const filter = btn.getAttribute('data-event-filter');
+                eventCards.forEach(card => {
+                    const type = card.getAttribute('data-event-type') || '';
+                    card.style.display = (filter === 'all' || type === filter) ? 'flex' : 'none';
+                });
+            });
+        });
+    }
+
+    /* =========================================================================
        9. SCROLL-DRIVEN PARALLAX, ZOOM-IN & 3D HOVER TILT EFFECTS
        ========================================================================= */
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -503,7 +522,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (!reduceMotion && !coarsePointer) {
         const tiltTargets = document.querySelectorAll(
-            '.card-modern, .glass-card, .project-card, .cert-card, .skill-card, .exp-item, .metric-item, .hero-image-wrapper'
+            '.card-modern, .glass-card, .project-card, .cert-card, .skill-card, .event-card, .exp-item, .metric-item, .hero-image-wrapper'
         );
         tiltTargets.forEach((card) => {
             card.classList.add('tilt-3d');
