@@ -279,28 +279,112 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     /* =========================================================================
-       6. CERTIFICATIONS CAROUSEL BUTTONS
+       6. CERTIFICATIONS CAROUSEL (SEAMLESS 1s AUTO-REVOLVE LOOP)
        ========================================================================= */
     const certScrollContainer = document.getElementById('cert-scroll-container');
     const certPrevBtn = document.getElementById('cert-prev');
     const certNextBtn = document.getElementById('cert-next');
+    const certSlider = certScrollContainer ? certScrollContainer.querySelector('.certifications-slider') : null;
+    const certWrapper = document.querySelector('.certifications-wrapper');
 
-    if (certScrollContainer && certPrevBtn && certNextBtn) {
-        const scrollAmount = 340; // width of card + gap
+    if (certScrollContainer && certSlider) {
+        const originalCards = Array.from(certSlider.querySelectorAll('.cert-card'));
+        const originalCount = originalCards.length;
 
-        certNextBtn.addEventListener('click', () => {
-            certScrollContainer.scrollBy({
-                left: scrollAmount,
-                behavior: 'smooth'
+        // Clone cards once for seamless infinite loop
+        if (originalCount > 0) {
+            originalCards.forEach((card) => {
+                const clone = card.cloneNode(true);
+                clone.classList.add('revealed');
+                clone.setAttribute('aria-hidden', 'true');
+                certSlider.appendChild(clone);
             });
-        });
+        }
 
-        certPrevBtn.addEventListener('click', () => {
-            certScrollContainer.scrollBy({
-                left: -scrollAmount,
-                behavior: 'smooth'
-            });
-        });
+        const getStepWidth = () => {
+            const card = certSlider.querySelector('.cert-card');
+            if (!card) return 338;
+            const style = window.getComputedStyle(certSlider);
+            const gap = parseFloat(style.columnGap || style.gap) || 28;
+            return card.getBoundingClientRect().width + gap;
+        };
+
+        const getLoopWidth = () => getStepWidth() * originalCount;
+
+        const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const speedPxPerSec = 55; // Silky-smooth continuous glide
+        let rafId = null;
+        let lastTime = 0;
+        let exactScrollLeft = certScrollContainer.scrollLeft;
+
+        const tickAutoScroll = (now) => {
+            if (!lastTime) lastTime = now;
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            const loopWidth = getLoopWidth();
+            if (loopWidth > 0) {
+                exactScrollLeft += speedPxPerSec * dt;
+                if (exactScrollLeft >= loopWidth) {
+                    exactScrollLeft -= loopWidth;
+                }
+                certScrollContainer.scrollLeft = exactScrollLeft;
+            }
+            rafId = requestAnimationFrame(tickAutoScroll);
+        };
+
+        const stopAutoRevolve = () => {
+            if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+            lastTime = 0;
+            certScrollContainer.style.scrollSnapType = '';
+            certScrollContainer.style.scrollBehavior = '';
+        };
+
+        const startAutoRevolve = () => {
+            if (prefersReduced || rafId) return;
+            certScrollContainer.style.scrollSnapType = 'none';
+            certScrollContainer.style.scrollBehavior = 'auto';
+            exactScrollLeft = certScrollContainer.scrollLeft;
+            lastTime = 0;
+            rafId = requestAnimationFrame(tickAutoScroll);
+        };
+
+        startAutoRevolve();
+
+        if (certWrapper) {
+            certWrapper.addEventListener('mouseenter', stopAutoRevolve);
+            certWrapper.addEventListener('mouseleave', startAutoRevolve);
+            certWrapper.addEventListener('touchstart', stopAutoRevolve, { passive: true });
+            certWrapper.addEventListener('touchend', startAutoRevolve, { passive: true });
+        }
+
+        const manualStep = (direction) => {
+            stopAutoRevolve();
+            const step = getStepWidth();
+            const loopWidth = getLoopWidth();
+            if (loopWidth > 0) {
+                if (direction > 0 && certScrollContainer.scrollLeft >= loopWidth - 2) {
+                    certScrollContainer.style.scrollBehavior = 'auto';
+                    certScrollContainer.scrollLeft -= loopWidth;
+                } else if (direction < 0 && certScrollContainer.scrollLeft <= 2) {
+                    certScrollContainer.style.scrollBehavior = 'auto';
+                    certScrollContainer.scrollLeft += loopWidth;
+                }
+            }
+            certScrollContainer.style.scrollBehavior = 'smooth';
+            certScrollContainer.scrollBy({ left: step * direction, behavior: 'smooth' });
+        };
+
+        if (certNextBtn) {
+            certNextBtn.addEventListener('click', () => manualStep(1));
+        }
+
+        if (certPrevBtn) {
+            certPrevBtn.addEventListener('click', () => manualStep(-1));
+        }
     }
 
     /* =========================================================================
